@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, RotateCcw, X } from "lucide-react";
 import type { Id } from "@convex/_generated/dataModel";
 import type { LoanStatus } from "@convex/lib/domain";
 import {
@@ -48,31 +47,37 @@ export function MyRequestsTab({
 
   return (
     <section>
-      <h1 className="mb-5 text-lg font-semibold text-zinc-900">
-        My Borrow Requests
-      </h1>
+      <div className="mb-6">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
+          My Borrow Requests
+        </h1>
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+          {requests === undefined
+            ? "Loading requests..."
+            : `${String(requests.length).padStart(2, "0")} total records`}
+        </p>
+      </div>
 
       {requests === undefined ? (
-        <p className="text-sm text-stone-500">Loading your requests...</p>
+        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
+          Loading your requests...
+        </p>
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border border-stone-200 bg-white px-6 py-12 text-center text-sm text-stone-500">
+        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
           You haven&apos;t requested any tools yet.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
           {requests.map((loan) => {
             const cancelKey = `cancel:${loan._id}`;
             const isCancelling = busyKey === cancelKey;
 
             return (
-              <div
-                key={loan._id}
-                className="rounded-lg border border-stone-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <div key={loan._id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-zinc-900">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
                         {loan.toolName}
                       </h2>
                       <LoanStatusBadge
@@ -81,12 +86,19 @@ export function MyRequestsTab({
                         daysOverdue={loan.daysOverdue}
                       />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                      <span className="font-mono">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs text-[#4E5B69]">
+                      <span className="font-mono text-[#0F1419] tabular-nums">
                         {loan.startDate} → {loan.endDate}
                       </span>
-                      <span>·</span>
-                      <span>Lender: {loan.ownerDisplayName}</span>
+                      <span aria-hidden="true" className="text-[#D8DEE6]">
+                        |
+                      </span>
+                      <span>
+                        Lender:{" "}
+                        <strong className="font-medium text-[#0F1419]">
+                          {loan.ownerDisplayName}
+                        </strong>
+                      </span>
                       {loan.ownerIsTrustedLender && <TrustedLenderBadge />}
                     </div>
                   </div>
@@ -100,9 +112,9 @@ export function MyRequestsTab({
                           onCancelRequest(loan._id)
                         )
                       }
-                      className="rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-stone-50 disabled:opacity-50"
+                      className="rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419] disabled:opacity-50"
                     >
-                      {isCancelling ? "Cancelling..." : "Cancel Request"}
+                      {isCancelling ? "Cancelling..." : "Cancel request"}
                     </button>
                   )}
                 </div>
@@ -144,18 +156,27 @@ export function IncomingRequestsTab({
 
   return (
     <section>
-      <h1 className="mb-5 text-lg font-semibold text-zinc-900">
-        Incoming Requests on Your Tools
-      </h1>
+      <div className="mb-6">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
+          Incoming Requests
+        </h1>
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+          {requests === undefined
+            ? "Loading incoming requests..."
+            : `${String(requests.length).padStart(2, "0")} requests on your tools`}
+        </p>
+      </div>
 
       {requests === undefined ? (
-        <p className="text-sm text-stone-500">Loading incoming requests...</p>
+        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
+          Loading incoming requests...
+        </p>
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border border-stone-200 bg-white px-6 py-12 text-center text-sm text-stone-500">
+        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
           No borrow requests on your tools yet.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
           {requests.map((loan) => {
             const approveKey = `approve:${loan._id}`;
             const declineKey = `decline:${loan._id}`;
@@ -163,14 +184,11 @@ export function IncomingRequestsTab({
             const isAnyBusy = busyKey !== null;
 
             return (
-              <div
-                key={loan._id}
-                className="rounded-lg border border-stone-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <div key={loan._id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-zinc-900">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
                         {loan.toolName}
                       </h2>
                       <LoanStatusBadge
@@ -179,21 +197,23 @@ export function IncomingRequestsTab({
                         daysOverdue={loan.daysOverdue}
                       />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs text-[#4E5B69]">
                       <span>
                         Borrower:{" "}
-                        <strong className="font-medium text-zinc-800">
+                        <strong className="font-medium text-[#0F1419]">
                           {loan.borrowerDisplayName}
                         </strong>
                       </span>
-                      <span>·</span>
-                      <span className="font-mono">
+                      <span aria-hidden="true" className="text-[#D8DEE6]">
+                        |
+                      </span>
+                      <span className="font-mono text-[#0F1419] tabular-nums">
                         {loan.startDate} → {loan.endDate}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {loan.status === "pending" && (
                       <>
                         <button
@@ -204,9 +224,8 @@ export function IncomingRequestsTab({
                               onApprove(loan._id)
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                          className="rounded-[2px] bg-[#0F1419] px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814] disabled:opacity-50"
                         >
-                          <Check className="h-3.5 w-3.5" />
                           {busyKey === approveKey ? "Approving..." : "Approve"}
                         </button>
                         <button
@@ -217,9 +236,8 @@ export function IncomingRequestsTab({
                               onDecline(loan._id)
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-stone-50 disabled:opacity-50"
+                          className="rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419] disabled:opacity-50"
                         >
-                          <X className="h-3.5 w-3.5" />
                           {busyKey === declineKey ? "Declining..." : "Decline"}
                         </button>
                       </>
@@ -233,12 +251,11 @@ export function IncomingRequestsTab({
                             onMarkReturned(loan._id)
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                        className="rounded-[2px] border border-[#15803D] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#15803D] transition-colors hover:bg-[#15803D] hover:text-white disabled:opacity-50"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" />
                         {busyKey === returnKey
                           ? "Updating..."
-                          : "Mark Returned"}
+                          : "Mark returned"}
                       </button>
                     )}
                   </div>

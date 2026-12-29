@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import {
   TOOL_CATEGORIES,
   TOOL_CONDITIONS,
@@ -67,7 +66,7 @@ export function ToolFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1419]/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) {
           onClose();
@@ -78,28 +77,28 @@ export function ToolFormModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="tool-form-modal-title"
-        className="w-full max-w-md rounded-lg border border-stone-200 bg-white shadow-lg"
+        className="w-full max-w-md rounded-[2px] border border-[#0F1419] border-t-4 border-t-[#0F1419] bg-white"
       >
-        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#D8DEE6] px-5 py-4">
           <h2
             id="tool-form-modal-title"
-            className="text-base font-semibold text-zinc-900"
+            className="font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]"
           >
-            {mode === "create" ? "List a Tool" : "Edit Tool Listing"}
+            {mode === "create" ? "List a tool" : "Edit tool listing"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-zinc-700"
+            className="rounded-[2px] px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.06em] text-[#728090] transition-colors hover:bg-[#EEF1F5] hover:text-[#0F1419]"
             aria-label="Close modal"
           >
-            <X className="h-4 w-4" />
+            Close
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
+        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
           {error && (
-            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div className="border-l-2 border-[#B91C1C] bg-[#F7F8FA] px-3 py-2 text-xs text-[#B91C1C]">
               {error}
             </div>
           )}
@@ -107,7 +106,7 @@ export function ToolFormModal({
           <div>
             <label
               htmlFor="tool-name"
-              className="block text-xs font-medium text-zinc-700 mb-1"
+              className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
             >
               Tool name
             </label>
@@ -120,7 +119,7 @@ export function ToolFormModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. DeWalt 20V Cordless Drill"
-              className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm text-zinc-900 placeholder:text-stone-400 focus:border-zinc-900 focus:outline-none"
+              className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 text-sm text-[#0F1419] placeholder:text-[#728090] focus:border-[#0F1419] focus:outline-none"
             />
           </div>
 
@@ -128,7 +127,7 @@ export function ToolFormModal({
             <div>
               <label
                 htmlFor="tool-category"
-                className="block text-xs font-medium text-zinc-700 mb-1"
+                className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
               >
                 Category
               </label>
@@ -136,7 +135,7 @@ export function ToolFormModal({
                 id="tool-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ToolCategory)}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 text-sm text-[#0F1419] focus:border-[#0F1419] focus:outline-none"
               >
                 {TOOL_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -149,7 +148,7 @@ export function ToolFormModal({
             <div>
               <label
                 htmlFor="tool-condition"
-                className="block text-xs font-medium text-zinc-700 mb-1"
+                className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
               >
                 Condition
               </label>
@@ -157,7 +156,7 @@ export function ToolFormModal({
                 id="tool-condition"
                 value={condition}
                 onChange={(e) => setCondition(e.target.value as ToolCondition)}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 text-sm text-[#0F1419] focus:border-[#0F1419] focus:outline-none"
               >
                 {TOOL_CONDITIONS.map((cond) => (
                   <option key={cond} value={cond}>
@@ -171,7 +170,7 @@ export function ToolFormModal({
           <div>
             <label
               htmlFor="tool-description"
-              className="block text-xs font-medium text-zinc-700 mb-1"
+              className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
             >
               Short description
             </label>
@@ -184,28 +183,28 @@ export function ToolFormModal({
               value={shortDescription}
               onChange={(e) => setShortDescription(e.target.value)}
               placeholder="Include accessories, battery notes, or pickup details."
-              className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm text-zinc-900 placeholder:text-stone-400 focus:border-zinc-900 focus:outline-none"
+              className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 text-sm text-[#0F1419] placeholder:text-[#728090] focus:border-[#0F1419] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 border-t border-[#D8DEE6] pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-stone-300 px-3.5 py-2 text-sm font-medium text-zinc-700 hover:bg-stone-50"
+              className="rounded-[2px] border border-[#D8DEE6] bg-white px-3.5 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+              className="rounded-[2px] bg-[#0F1419] px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814] disabled:opacity-50"
             >
               {submitting
                 ? "Saving..."
                 : mode === "create"
-                  ? "Publish Listing"
-                  : "Save Changes"}
+                  ? "Publish listing"
+                  : "Save changes"}
             </button>
           </div>
         </form>

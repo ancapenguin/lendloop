@@ -50,16 +50,30 @@ export function CatalogTab({
 }) {
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-zinc-900">Community Tools</h1>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
+            Community Tools
+          </h1>
+          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+            {tools === undefined
+              ? "Loading directory..."
+              : `${String(tools.length).padStart(2, "0")} items in view`}
+          </p>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center gap-5 border-b border-[#D8DEE6]"
+          role="group"
+          aria-label="Filter by category"
+        >
           <button
             type="button"
             onClick={() => onSelectCategory("all")}
-            className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+            className={`-mb-px border-b-2 pb-2 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
               selectedCategory === "all"
-                ? "border-zinc-900 bg-zinc-900 text-white"
-                : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                ? "border-[#D94814] text-[#0F1419]"
+                : "border-transparent text-[#728090] hover:text-[#0F1419]"
             }`}
           >
             All
@@ -69,10 +83,10 @@ export function CatalogTab({
               key={cat}
               type="button"
               onClick={() => onSelectCategory(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+              className={`-mb-px border-b-2 pb-2 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
                 selectedCategory === cat
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                  ? "border-[#D94814] text-[#0F1419]"
+                  : "border-transparent text-[#728090] hover:text-[#0F1419]"
               }`}
             >
               {formatCategory(cat)}
@@ -82,43 +96,48 @@ export function CatalogTab({
       </div>
 
       {tools === undefined ? (
-        <p className="text-sm text-stone-500">Loading tools...</p>
+        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
+          Loading tools...
+        </p>
       ) : tools.length === 0 ? (
-        <div className="rounded-lg border border-stone-200 bg-white px-6 py-12 text-center text-sm text-stone-500">
+        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
           No tools found in this category yet.
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {tools.map((tool) => (
+        <div className="grid gap-px border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-[#D8DEE6] sm:grid-cols-2">
+          {tools.map((tool, index) => (
             <article
               key={tool._id}
-              className="flex flex-col justify-between rounded-lg border border-stone-200 bg-white p-5"
+              className="flex flex-col justify-between bg-white p-5"
             >
               <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-zinc-900">
-                      {tool.name}
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
-                      <span>{formatCategory(tool.category)}</span>
-                      <span>·</span>
-                      <span>{formatCondition(tool.condition)}</span>
-                    </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+                    <span className="tabular-nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span aria-hidden="true">/</span>
+                    <span>{formatCategory(tool.category)}</span>
+                    <span aria-hidden="true">/</span>
+                    <span>{formatCondition(tool.condition)}</span>
                   </div>
                   <ToolAvailabilityBadge availability={tool.availability} />
                 </div>
 
-                <p className="mt-3 text-sm text-stone-600 leading-relaxed">
+                <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]">
+                  {tool.name}
+                </h2>
+
+                <p className="mt-2 text-sm leading-relaxed text-[#4E5B69]">
                   {tool.shortDescription}
                 </p>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#D8DEE6] pt-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#4E5B69]">
                   <span>
                     Lender:{" "}
-                    <strong className="font-medium text-zinc-900">
+                    <strong className="font-medium text-[#0F1419]">
                       {tool.isOwner ? "You" : tool.ownerDisplayName}
                     </strong>
                   </span>
@@ -136,9 +155,9 @@ export function CatalogTab({
                           bookedRanges: tool.bookedRanges,
                         })
                       }
-                      className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
+                      className="rounded-[2px] bg-[#0F1419] px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814]"
                     >
-                      Request Borrow
+                      Request borrow
                     </button>
                   )}
                   {currentUserRole === "admin" && !tool.isOwner && (
@@ -146,7 +165,6 @@ export function CatalogTab({
                       label="Remove"
                       confirmLabel="Confirm delete (cancels active loans)"
                       title="Admin: remove listing"
-                      showIcon={false}
                       onConfirm={() => onAdminRemoveTool(tool._id)}
                     />
                   )}
@@ -154,6 +172,9 @@ export function CatalogTab({
               </div>
             </article>
           ))}
+          {tools.length % 2 === 1 && (
+            <div aria-hidden="true" className="hidden bg-[#F7F8FA] sm:block" />
+          )}
         </div>
       )}
     </section>

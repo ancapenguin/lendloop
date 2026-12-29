@@ -2,79 +2,71 @@
 
 import { SignOutButton, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
-import { AlertTriangle, RotateCcw, Wrench } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { useRuntimeConfig } from "@/components/providers";
 import { PublicLanding } from "@/components/public-landing";
 import { AuthenticatedWorkspace } from "@/components/workspace";
 
 function SessionConnecting() {
   return (
-    <div className="min-h-screen flex items-center justify-center text-sm text-stone-500">
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] font-mono text-xs uppercase tracking-[0.08em] text-[#728090]">
       Connecting your session...
     </div>
   );
 }
 
 function SessionStatusShell({
+  code,
   title,
   description,
   hint,
 }: {
+  code: string;
   title: string;
   description: React.ReactNode;
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-white">
-              <Wrench className="h-4 w-4" />
-            </div>
-            <span className="text-base font-semibold tracking-tight text-zinc-900">
-              LendLoop
-            </span>
-          </div>
+    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0F1419]">
+      <header className="border-b border-[#D8DEE6] bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <BrandMark />
           <UserButton />
         </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-lg flex-1 items-center px-6 py-12">
-        <div className="w-full rounded-lg border border-amber-200 bg-white p-6 shadow-xs">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-700 border border-amber-200">
-              <AlertTriangle className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-base font-semibold text-zinc-900">{title}</h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
-                {description}
-              </p>
-              {hint && (
-                <p className="mt-2 text-xs leading-relaxed text-stone-500">
-                  {hint}
-                </p>
-              )}
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Retry</span>
-                </button>
-                <SignOutButton>
-                  <button
-                    type="button"
-                    className="inline-flex items-center rounded-md border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-900 hover:bg-stone-50 transition-colors"
-                  >
-                    Sign out
-                  </button>
-                </SignOutButton>
-              </div>
-            </div>
+        <div className="w-full rounded-[2px] border border-[#D8DEE6] border-t-2 border-t-[#D94814] bg-white p-6">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#D94814]">
+            {code}
+          </p>
+          <h1 className="mt-2 font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]">
+            {title}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#4E5B69]">
+            {description}
+          </p>
+          {hint && (
+            <p className="mt-3 border-t border-[#D8DEE6] pt-3 text-xs leading-relaxed text-[#728090]">
+              {hint}
+            </p>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center rounded-[2px] bg-[#0F1419] px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814]"
+            >
+              Retry
+            </button>
+            <SignOutButton>
+              <button
+                type="button"
+                className="inline-flex items-center rounded-[2px] border border-[#D8DEE6] bg-white px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#0F1419] transition-colors hover:border-[#0F1419]"
+              >
+                Sign out
+              </button>
+            </SignOutButton>
           </div>
         </div>
       </main>
@@ -85,16 +77,17 @@ function SessionStatusShell({
 function SessionAuthFallback() {
   return (
     <SessionStatusShell
+      code="Session Notice"
       title="Convex authentication did not complete"
       description={
         <>
           Your Clerk session is active, but Convex could not verify the
           authentication token. Verify that the Clerk{" "}
-          <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded">
+          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
             convex
           </code>{" "}
           JWT template and{" "}
-          <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded">
+          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
             CLERK_JWT_ISSUER_DOMAIN
           </code>{" "}
           are configured and pushed to your Convex deployment.
@@ -103,8 +96,9 @@ function SessionAuthFallback() {
       hint={
         <>
           After updating environment variables on your Convex deployment, run{" "}
-          <code className="font-mono">npx convex dev</code> or{" "}
-          <code className="font-mono">npx convex deploy</code> and click Retry.
+          <code className="font-mono text-[#0F1419]">npx convex dev</code> or{" "}
+          <code className="font-mono text-[#0F1419]">npx convex deploy</code>{" "}
+          and click Retry.
         </>
       }
     />
@@ -114,15 +108,16 @@ function SessionAuthFallback() {
 function ConvexNotConfiguredSignedIn() {
   return (
     <SessionStatusShell
+      code="Configuration Notice"
       title="Convex backend URL not configured"
       description={
         <>
           You are signed in with Clerk, but{" "}
-          <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded">
+          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
             NEXT_PUBLIC_CONVEX_URL
           </code>{" "}
           is missing from{" "}
-          <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded">
+          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
             .env.local
           </code>
           .
@@ -130,9 +125,12 @@ function ConvexNotConfiguredSignedIn() {
       }
       hint={
         <>
-          Set <code className="font-mono">NEXT_PUBLIC_CONVEX_URL</code> (see{" "}
-          <code className="font-mono">README.md</code>), restart the Next.js
-          server, and click Retry to load the workspace.
+          Set{" "}
+          <code className="font-mono text-[#0F1419]">
+            NEXT_PUBLIC_CONVEX_URL
+          </code>{" "}
+          (see <code className="font-mono text-[#0F1419]">README.md</code>),
+          restart the Next.js server, and click Retry to load the workspace.
         </>
       }
     />
