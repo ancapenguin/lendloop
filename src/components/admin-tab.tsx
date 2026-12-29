@@ -5,7 +5,16 @@ import type { Id } from "@convex/_generated/dataModel";
 import type { UserRole } from "@convex/lib/domain";
 import { AutomationActivityFeed } from "./automation-feed";
 import type { HydratedLoanItem } from "./loans-tab";
-import { LoanStatusBadge, TrustedLenderBadge } from "./workspace-badges";
+import {
+  buttonSecondarySmall,
+  emptyState,
+  listFrame,
+  loadingState,
+  mutedText,
+  pageTitle,
+  sectionTitle,
+} from "./ui";
+import { DateRange, LoanStatusText } from "./workspace-badges";
 
 export interface AdminUserItem {
   _id: Id<"users">;
@@ -13,6 +22,10 @@ export interface AdminUserItem {
   role: UserRole;
   isTrustedLender: boolean;
   listingCount: number;
+}
+
+function formatRole(role: UserRole): string {
+  return role === "admin" ? "Admin" : "Member";
 }
 
 export function AdminTab({
@@ -43,144 +56,107 @@ export function AdminTab({
   }
 
   return (
-    <section className="space-y-10">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
-          Admin Ledger
-        </h1>
-        <p className="mt-1 text-sm text-[#4E5B69]">
-          Manage Trusted Lender status, review all neighborhood loans, or remove
-          listings from All Tools.
-        </p>
-      </div>
+    <section>
+      <h1 className={pageTitle}>Admin</h1>
 
-      <div>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
-            Members &amp; Trusted Lenders
-          </h2>
+      <div className="mt-10">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className={sectionTitle}>Members</h2>
           {users !== undefined && (
-            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090] tabular-nums">
-              {String(users.length).padStart(2, "0")} members
+            <span className={`${mutedText} tabular-nums`}>
+              {users.length} {users.length === 1 ? "member" : "members"}
             </span>
           )}
         </div>
 
-        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
-          {users === undefined ? (
-            <div className="px-5 py-8 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
-              Loading members...
-            </div>
-          ) : users.length === 0 ? (
-            <div className="px-5 py-8 text-sm text-[#4E5B69]">
-              No members synced yet.
-            </div>
-          ) : (
-            users.map((member) => {
+        {users === undefined ? (
+          <p className={loadingState}>Loading...</p>
+        ) : users.length === 0 ? (
+          <p className={emptyState}>No members yet.</p>
+        ) : (
+          <ul className={listFrame}>
+            {users.map((member) => {
               const isBusy = busyKey === `trusted:${member._id}`;
 
               return (
-                <div
+                <li
                   key={member._id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+                  className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4"
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-sm font-medium text-[#0F1419]">
-                        {member.displayName}
-                      </span>
-                      <span className="rounded-[2px] border border-[#D8DEE6] bg-[#F7F8FA] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#4E5B69]">
-                        {member.role}
-                      </span>
-                      {member.isTrustedLender && <TrustedLenderBadge />}
-                    </div>
-                    <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[#728090] tabular-nums">
-                      {member.listingCount} active listing
-                      {member.listingCount === 1 ? "" : "s"}
+                  <div className="min-w-0">
+                    <p className="text-base font-medium text-[#121317]">
+                      {member.displayName}
+                    </p>
+                    <p className="mt-0.5 text-sm text-[#45474D]">
+                      {formatRole(member.role)} · {member.listingCount}{" "}
+                      {member.listingCount === 1 ? "listing" : "listings"}
+                      {member.isTrustedLender ? " · Trusted lender" : ""}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={busyKey !== null}
                     onClick={() => void handleToggleTrusted(member)}
-                    className={`rounded-[2px] border px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] transition-colors disabled:opacity-50 ${
-                      member.isTrustedLender
-                        ? "border-[#D8DEE6] bg-white text-[#4E5B69] hover:border-[#0F1419] hover:text-[#0F1419]"
-                        : "border-[#0F1419] bg-[#0F1419] text-white hover:border-[#D94814] hover:bg-[#D94814]"
-                    }`}
+                    className={buttonSecondarySmall}
                   >
                     {isBusy
-                      ? "Updating..."
+                      ? "Saving..."
                       : member.isTrustedLender
-                        ? "Remove trusted badge"
-                        : "Mark trusted lender"}
+                        ? "Remove trust"
+                        : "Mark trusted"}
                   </button>
-                </div>
+                </li>
               );
-            })
-          )}
-        </div>
+            })}
+          </ul>
+        )}
       </div>
 
-      <div>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
-            All Platform Loans
-          </h2>
+      <div className="mt-14">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className={sectionTitle}>Loans</h2>
           {loans !== undefined && (
-            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090] tabular-nums">
-              {String(loans.length).padStart(2, "0")} loans
+            <span className={`${mutedText} tabular-nums`}>
+              {loans.length} {loans.length === 1 ? "loan" : "loans"}
             </span>
           )}
         </div>
 
         {loans === undefined ? (
-          <p className="border-t-2 border-[#0F1419] py-8 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
-            Loading all loans...
-          </p>
+          <p className={loadingState}>Loading...</p>
         ) : loans.length === 0 ? (
-          <div className="border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white px-5 py-10 text-sm text-[#4E5B69]">
-            No loans recorded across the platform yet.
-          </div>
+          <p className={emptyState}>No loans yet.</p>
         ) : (
-          <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
+          <ul className={listFrame}>
             {loans.map((loan) => (
-              <div key={loan._id} className="p-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
+              <li key={loan._id} className="py-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-base font-medium text-[#121317]">
                       {loan.toolName}
                     </span>
-                    <LoanStatusBadge
+                    <LoanStatusText
                       status={loan.status}
                       isOverdue={loan.isOverdue}
                       daysOverdue={loan.daysOverdue}
                     />
                   </div>
-                  <span className="font-mono text-xs text-[#0F1419] tabular-nums">
-                    {loan.startDate} → {loan.endDate}
+                  <span className="text-sm text-[#45474D]">
+                    <DateRange
+                      startDate={loan.startDate}
+                      endDate={loan.endDate}
+                    />
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-[#4E5B69]">
-                  Lender:{" "}
-                  <strong className="font-medium text-[#0F1419]">
-                    {loan.ownerDisplayName}
-                  </strong>{" "}
-                  <span className="mx-1.5 text-[#D8DEE6]">|</span>
-                  Borrower:{" "}
-                  <strong className="font-medium text-[#0F1419]">
-                    {loan.borrowerDisplayName}
-                  </strong>{" "}
-                  <span className="mx-1.5 text-[#D8DEE6]">|</span>
-                  Reminders:{" "}
-                  <span className="font-mono text-[#0F1419] tabular-nums">
-                    {loan.reminderCount}
-                  </span>
+                <p className="mt-0.5 text-sm text-[#45474D]">
+                  Lender: {loan.ownerDisplayName} · Borrower:{" "}
+                  {loan.borrowerDisplayName} · Reminders:{" "}
+                  <span className="tabular-nums">{loan.reminderCount}</span>
                 </p>
                 <AutomationActivityFeed events={loan.automationEvents} />
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </section>

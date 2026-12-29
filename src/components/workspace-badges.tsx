@@ -2,35 +2,40 @@
 
 import React, { useState } from "react";
 import type { LoanStatus, ToolAvailability } from "@convex/lib/domain";
-import { formatAvailability, formatLoanStatus } from "@/lib/format";
+import { formatLoanStatus } from "@/lib/format";
+import {
+  buttonDangerOutlineSmall,
+  buttonDangerSmall,
+  buttonSecondarySmall,
+} from "./ui";
 
-export function ToolAvailabilityBadge({
+const AVAILABILITY_TEXT: Record<
+  ToolAvailability,
+  { label: string; className: string }
+> = {
+  available: { label: "Available", className: "text-[#121317]" },
+  loaned: { label: "Borrowed", className: "text-[#6B6E76]" },
+  overdue: { label: "Overdue", className: "text-[#B42318]" },
+};
+
+export function AvailabilityStatus({
   availability,
 }: {
   availability: ToolAvailability;
 }) {
-  const styles: Record<ToolAvailability, { dot: string; text: string }> = {
-    available: { dot: "bg-[#15803D]", text: "text-[#15803D]" },
-    loaned: { dot: "bg-[#B45309]", text: "text-[#B45309]" },
-    overdue: { dot: "bg-[#B91C1C]", text: "text-[#B91C1C]" },
-  };
-
-  const current = styles[availability];
-
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] ${current.text}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 shrink-0 ${current.dot}`}
-      />
-      <span>{formatAvailability(availability)}</span>
-    </span>
-  );
+  const current = AVAILABILITY_TEXT[availability];
+  return <span className={`text-sm ${current.className}`}>{current.label}</span>;
 }
 
-export function LoanStatusBadge({
+const LOAN_STATUS_COLOR: Record<LoanStatus, string> = {
+  pending: "text-[#45474D]",
+  approved: "text-[#121317]",
+  declined: "text-[#6B6E76]",
+  returned: "text-[#6B6E76]",
+  cancelled: "text-[#6B6E76]",
+};
+
+export function LoanStatusText({
   status,
   isOverdue,
   daysOverdue,
@@ -41,52 +46,62 @@ export function LoanStatusBadge({
 }) {
   if (isOverdue) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#B91C1C]">
-        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 bg-[#B91C1C]" />
-        <span>Overdue · {daysOverdue}d</span>
+      <span className="text-sm text-[#B42318]">
+        Overdue by {daysOverdue} {daysOverdue === 1 ? "day" : "days"}
       </span>
     );
   }
 
-  const styles: Record<LoanStatus, { dot: string; text: string }> = {
-    pending: { dot: "bg-[#B45309]", text: "text-[#B45309]" },
-    approved: { dot: "bg-[#15803D]", text: "text-[#15803D]" },
-    declined: { dot: "bg-[#728090]", text: "text-[#728090]" },
-    returned: { dot: "bg-[#0F1419]", text: "text-[#4E5B69]" },
-    cancelled: { dot: "bg-[#728090]", text: "text-[#728090]" },
-  };
-
-  const current = styles[status];
-
   return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] ${current.text}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 shrink-0 ${current.dot}`}
-      />
-      <span>{formatLoanStatus(status)}</span>
+    <span className={`text-sm ${LOAN_STATUS_COLOR[status]}`}>
+      {formatLoanStatus(status)}
     </span>
   );
 }
 
-export function TrustedLenderBadge() {
+export function TrustedLenderLabel() {
+  return <span className="text-sm text-[#6B6E76]">Trusted lender</span>;
+}
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatIsoDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) {
+    return isoDate;
+  }
+  return dateFormatter.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function DateRange({
+  startDate,
+  endDate,
+}: {
+  startDate: string;
+  endDate: string;
+}) {
   return (
-    <span className="inline-flex items-center rounded-[2px] border border-[#D94814] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.08em] text-[#D94814]">
-      Trusted Lender
+    <span className="tabular-nums">
+      {formatIsoDate(startDate)} – {formatIsoDate(endDate)}
     </span>
   );
 }
 
 export function InlineConfirmDeleteButton({
-  label = "Delete",
-  confirmLabel = "Confirm delete",
+  label = "Remove",
+  confirmLabel = "Remove",
+  warning,
   title,
   onConfirm,
 }: {
   label?: string;
   confirmLabel?: string;
+  warning?: string;
   title?: string;
   onConfirm: () => Promise<void>;
 }) {
@@ -95,7 +110,12 @@ export function InlineConfirmDeleteButton({
 
   if (confirming) {
     return (
-      <div className="inline-flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {warning && (
+          <span className="w-full text-right text-sm text-[#B42318] md:w-auto">
+            {warning}
+          </span>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -108,15 +128,15 @@ export function InlineConfirmDeleteButton({
               setConfirming(false);
             }
           }}
-          className="rounded-[2px] bg-[#B91C1C] px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#991B1B] disabled:opacity-50"
+          className={buttonDangerSmall}
         >
-          {busy ? "Deleting..." : confirmLabel}
+          {busy ? "Removing..." : confirmLabel}
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => setConfirming(false)}
-          className="rounded-[2px] border border-[#D8DEE6] bg-white px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419] disabled:opacity-50"
+          className={buttonSecondarySmall}
         >
           Cancel
         </button>
@@ -129,7 +149,7 @@ export function InlineConfirmDeleteButton({
       type="button"
       title={title}
       onClick={() => setConfirming(true)}
-      className="inline-flex items-center rounded-[2px] border border-[#D8DEE6] bg-white px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#FEF2F2]"
+      className={buttonDangerOutlineSmall}
     >
       {label}
     </button>

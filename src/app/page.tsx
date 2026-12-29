@@ -5,69 +5,55 @@ import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
 import { BrandMark } from "@/components/brand-mark";
 import { useRuntimeConfig } from "@/components/providers";
 import { PublicLanding } from "@/components/public-landing";
+import {
+  buttonPrimary,
+  buttonSecondary,
+  container,
+} from "@/components/ui";
 import { AuthenticatedWorkspace } from "@/components/workspace";
 
 function SessionConnecting() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] font-mono text-xs uppercase tracking-[0.08em] text-[#728090]">
-      Connecting your session...
+    <div className="flex min-h-screen items-center justify-center bg-white text-[15px] text-[#6B6E76]">
+      Signing you in...
     </div>
   );
 }
 
 function SessionStatusShell({
-  code,
   title,
   description,
-  hint,
 }: {
-  code: string;
   title: string;
   description: React.ReactNode;
-  hint?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0F1419]">
-      <header className="border-b border-[#D8DEE6] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <div className="flex min-h-screen flex-col bg-white text-[#121317]">
+      <header className="border-b border-[#E5E7EB]">
+        <div className={`${container} flex h-16 items-center justify-between`}>
           <BrandMark />
           <UserButton />
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-lg flex-1 items-center px-6 py-12">
-        <div className="w-full rounded-[2px] border border-[#D8DEE6] border-t-2 border-t-[#D94814] bg-white p-6">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#D94814]">
-            {code}
-          </p>
-          <h1 className="mt-2 font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]">
-            {title}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#4E5B69]">
-            {description}
-          </p>
-          {hint && (
-            <p className="mt-3 border-t border-[#D8DEE6] pt-3 text-xs leading-relaxed text-[#728090]">
-              {hint}
-            </p>
-          )}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center rounded-[2px] bg-[#0F1419] px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814]"
-            >
-              Retry
+      <main className="mx-auto w-full max-w-lg flex-1 px-5 py-24 sm:px-8">
+        <h1 className="text-2xl font-medium tracking-[-0.01em]">{title}</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-[#45474D]">
+          {description}
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className={buttonPrimary}
+          >
+            Retry
+          </button>
+          <SignOutButton>
+            <button type="button" className={buttonSecondary}>
+              Sign out
             </button>
-            <SignOutButton>
-              <button
-                type="button"
-                className="inline-flex items-center rounded-[2px] border border-[#D8DEE6] bg-white px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#0F1419] transition-colors hover:border-[#0F1419]"
-              >
-                Sign out
-              </button>
-            </SignOutButton>
-          </div>
+          </SignOutButton>
         </div>
       </main>
     </div>
@@ -77,30 +63,8 @@ function SessionStatusShell({
 function SessionAuthFallback() {
   return (
     <SessionStatusShell
-      code="Session Notice"
-      title="Convex authentication did not complete"
-      description={
-        <>
-          Your Clerk session is active, but Convex could not verify the
-          authentication token. Verify that the Clerk{" "}
-          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
-            convex
-          </code>{" "}
-          JWT template and{" "}
-          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
-            CLERK_JWT_ISSUER_DOMAIN
-          </code>{" "}
-          are configured and pushed to your Convex deployment.
-        </>
-      }
-      hint={
-        <>
-          After updating environment variables on your Convex deployment, run{" "}
-          <code className="font-mono text-[#0F1419]">npx convex dev</code> or{" "}
-          <code className="font-mono text-[#0F1419]">npx convex deploy</code>{" "}
-          and click Retry.
-        </>
-      }
+      title="Session not confirmed"
+      description="You are signed in, but the app could not confirm your session. Check the Clerk and Convex setup in README.md, then retry."
     />
   );
 }
@@ -108,31 +72,8 @@ function SessionAuthFallback() {
 function ConvexNotConfiguredSignedIn() {
   return (
     <SessionStatusShell
-      code="Configuration Notice"
-      title="Convex backend URL not configured"
-      description={
-        <>
-          You are signed in with Clerk, but{" "}
-          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
-            NEXT_PUBLIC_CONVEX_URL
-          </code>{" "}
-          is missing from{" "}
-          <code className="bg-[#EEF1F5] px-1 py-0.5 font-mono text-xs text-[#0F1419]">
-            .env.local
-          </code>
-          .
-        </>
-      }
-      hint={
-        <>
-          Set{" "}
-          <code className="font-mono text-[#0F1419]">
-            NEXT_PUBLIC_CONVEX_URL
-          </code>{" "}
-          (see <code className="font-mono text-[#0F1419]">README.md</code>),
-          restart the Next.js server, and click Retry to load the workspace.
-        </>
-      }
+      title="App not connected"
+      description="You are signed in, but the tool list is not connected yet. Add the Convex URL from README.md to .env.local, restart the app, then retry."
     />
   );
 }

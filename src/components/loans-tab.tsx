@@ -7,7 +7,16 @@ import {
   AutomationActivityFeed,
   type AutomationEventItem,
 } from "./automation-feed";
-import { LoanStatusBadge, TrustedLenderBadge } from "./workspace-badges";
+import {
+  buttonPrimarySmall,
+  buttonSecondarySmall,
+  emptyState,
+  listFrame,
+  loadingState,
+  mutedText,
+  pageTitle,
+} from "./ui";
+import { DateRange, LoanStatusText } from "./workspace-badges";
 
 export interface HydratedLoanItem {
   _id: Id<"loans">;
@@ -22,6 +31,10 @@ export interface HydratedLoanItem {
   daysOverdue: number;
   reminderCount: number;
   automationEvents: AutomationEventItem[];
+}
+
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
 }
 
 export function MyRequestsTab({
@@ -47,60 +60,47 @@ export function MyRequestsTab({
 
   return (
     <section>
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
-          My Borrow Requests
-        </h1>
-        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+      <div className="mb-8">
+        <h1 className={pageTitle}>My loans</h1>
+        <p className={`mt-1 ${mutedText}`}>
           {requests === undefined
-            ? "Loading requests..."
-            : `${String(requests.length).padStart(2, "0")} total records`}
+            ? "Loading..."
+            : countLabel(requests.length, "loan", "loans")}
         </p>
       </div>
 
       {requests === undefined ? (
-        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
-          Loading your requests...
-        </p>
+        <p className={loadingState}>Loading...</p>
       ) : requests.length === 0 ? (
-        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
-          You haven&apos;t requested any tools yet.
-        </div>
+        <p className={emptyState}>You have not borrowed anything yet.</p>
       ) : (
-        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
+        <ul className={listFrame}>
           {requests.map((loan) => {
             const cancelKey = `cancel:${loan._id}`;
             const isCancelling = busyKey === cancelKey;
 
             return (
-              <div key={loan._id} className="p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
+              <li key={loan._id} className="py-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h2 className="text-base font-medium text-[#121317]">
                         {loan.toolName}
                       </h2>
-                      <LoanStatusBadge
+                      <LoanStatusText
                         status={loan.status}
                         isOverdue={loan.isOverdue}
                         daysOverdue={loan.daysOverdue}
                       />
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs text-[#4E5B69]">
-                      <span className="font-mono text-[#0F1419] tabular-nums">
-                        {loan.startDate} → {loan.endDate}
-                      </span>
-                      <span aria-hidden="true" className="text-[#D8DEE6]">
-                        |
-                      </span>
-                      <span>
-                        Lender:{" "}
-                        <strong className="font-medium text-[#0F1419]">
-                          {loan.ownerDisplayName}
-                        </strong>
-                      </span>
-                      {loan.ownerIsTrustedLender && <TrustedLenderBadge />}
-                    </div>
+                    <p className="mt-0.5 text-sm text-[#45474D]">
+                      <DateRange
+                        startDate={loan.startDate}
+                        endDate={loan.endDate}
+                      />{" "}
+                      · Lender: {loan.ownerDisplayName}
+                      {loan.ownerIsTrustedLender ? " (trusted lender)" : ""}
+                    </p>
                   </div>
 
                   {loan.status === "pending" && (
@@ -112,18 +112,18 @@ export function MyRequestsTab({
                           onCancelRequest(loan._id)
                         )
                       }
-                      className="rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419] disabled:opacity-50"
+                      className={buttonSecondarySmall}
                     >
-                      {isCancelling ? "Cancelling..." : "Cancel request"}
+                      {isCancelling ? "Cancelling..." : "Cancel"}
                     </button>
                   )}
                 </div>
 
                 <AutomationActivityFeed events={loan.automationEvents} />
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </section>
   );
@@ -156,27 +156,21 @@ export function IncomingRequestsTab({
 
   return (
     <section>
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
-          Incoming Requests
-        </h1>
-        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+      <div className="mb-8">
+        <h1 className={pageTitle}>Requests</h1>
+        <p className={`mt-1 ${mutedText}`}>
           {requests === undefined
-            ? "Loading incoming requests..."
-            : `${String(requests.length).padStart(2, "0")} requests on your tools`}
+            ? "Loading..."
+            : countLabel(requests.length, "request", "requests")}
         </p>
       </div>
 
       {requests === undefined ? (
-        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
-          Loading incoming requests...
-        </p>
+        <p className={loadingState}>Loading...</p>
       ) : requests.length === 0 ? (
-        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
-          No borrow requests on your tools yet.
-        </div>
+        <p className={emptyState}>No requests yet.</p>
       ) : (
-        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
+        <ul className={listFrame}>
           {requests.map((loan) => {
             const approveKey = `approve:${loan._id}`;
             const declineKey = `decline:${loan._id}`;
@@ -184,33 +178,26 @@ export function IncomingRequestsTab({
             const isAnyBusy = busyKey !== null;
 
             return (
-              <div key={loan._id} className="p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
+              <li key={loan._id} className="py-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h2 className="text-base font-medium text-[#121317]">
                         {loan.toolName}
                       </h2>
-                      <LoanStatusBadge
+                      <LoanStatusText
                         status={loan.status}
                         isOverdue={loan.isOverdue}
                         daysOverdue={loan.daysOverdue}
                       />
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs text-[#4E5B69]">
-                      <span>
-                        Borrower:{" "}
-                        <strong className="font-medium text-[#0F1419]">
-                          {loan.borrowerDisplayName}
-                        </strong>
-                      </span>
-                      <span aria-hidden="true" className="text-[#D8DEE6]">
-                        |
-                      </span>
-                      <span className="font-mono text-[#0F1419] tabular-nums">
-                        {loan.startDate} → {loan.endDate}
-                      </span>
-                    </div>
+                    <p className="mt-0.5 text-sm text-[#45474D]">
+                      Borrower: {loan.borrowerDisplayName} ·{" "}
+                      <DateRange
+                        startDate={loan.startDate}
+                        endDate={loan.endDate}
+                      />
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +211,7 @@ export function IncomingRequestsTab({
                               onApprove(loan._id)
                             )
                           }
-                          className="rounded-[2px] bg-[#0F1419] px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814] disabled:opacity-50"
+                          className={buttonPrimarySmall}
                         >
                           {busyKey === approveKey ? "Approving..." : "Approve"}
                         </button>
@@ -236,7 +223,7 @@ export function IncomingRequestsTab({
                               onDecline(loan._id)
                             )
                           }
-                          className="rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419] disabled:opacity-50"
+                          className={buttonSecondarySmall}
                         >
                           {busyKey === declineKey ? "Declining..." : "Decline"}
                         </button>
@@ -251,21 +238,19 @@ export function IncomingRequestsTab({
                             onMarkReturned(loan._id)
                           )
                         }
-                        className="rounded-[2px] border border-[#15803D] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#15803D] transition-colors hover:bg-[#15803D] hover:text-white disabled:opacity-50"
+                        className={buttonSecondarySmall}
                       >
-                        {busyKey === returnKey
-                          ? "Updating..."
-                          : "Mark returned"}
+                        {busyKey === returnKey ? "Saving..." : "Mark returned"}
                       </button>
                     )}
                   </div>
                 </div>
 
                 <AutomationActivityFeed events={loan.automationEvents} />
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </section>
   );

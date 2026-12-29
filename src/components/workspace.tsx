@@ -12,6 +12,7 @@ import { CatalogTab } from "./catalog-tab";
 import { IncomingRequestsTab, MyRequestsTab } from "./loans-tab";
 import { MyListingsTab } from "./my-listings-tab";
 import { ToolFormModal, type ToolFormValues } from "./tool-form-modal";
+import { buttonPrimary, buttonQuietSmall, container } from "./ui";
 import {
   WorkspaceHeader,
   type TabId,
@@ -124,16 +125,16 @@ export function AuthenticatedWorkspace() {
 
   if (isAuthLoading || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] font-mono text-xs uppercase tracking-[0.08em] text-[#728090]">
-        Connecting your session...
+      <div className="flex min-h-screen items-center justify-center bg-white text-[15px] text-[#6B6E76]">
+        Signing you in...
       </div>
     );
   }
 
   if (currentUser === undefined) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] font-mono text-xs uppercase tracking-[0.08em] text-[#728090]">
-        Syncing your LendLoop workspace...
+      <div className="flex min-h-screen items-center justify-center bg-white text-[15px] text-[#6B6E76]">
+        Loading your account...
       </div>
     );
   }
@@ -141,22 +142,19 @@ export function AuthenticatedWorkspace() {
   if (currentUser === null) {
     if (syncError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
-          <div className="w-full max-w-md rounded-[2px] border border-[#D8DEE6] border-t-2 border-t-[#B91C1C] bg-white p-6">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#B91C1C]">
-              Sync Error
-            </p>
-            <h1 className="mt-2 font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]">
-              Profile sync failed
+        <div className="flex min-h-screen items-center justify-center bg-white px-5 py-16">
+          <div className="w-full max-w-md">
+            <h1 className="text-2xl font-medium tracking-[-0.01em] text-[#121317]">
+              Could not load your account
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#4E5B69]">
+            <p className="mt-3 text-[15px] leading-relaxed text-[#45474D]">
               {syncError}
             </p>
             <button
               type="button"
               disabled={syncing}
               onClick={() => void handleSyncUser()}
-              className="mt-5 inline-flex items-center rounded-[2px] bg-[#0F1419] px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814] disabled:opacity-50"
+              className={`mt-8 ${buttonPrimary}`}
             >
               {syncing ? "Retrying..." : "Retry"}
             </button>
@@ -166,19 +164,19 @@ export function AuthenticatedWorkspace() {
     }
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] font-mono text-xs uppercase tracking-[0.08em] text-[#728090]">
-        Initializing member profile...
+      <div className="flex min-h-screen items-center justify-center bg-white text-[15px] text-[#6B6E76]">
+        Setting up your account...
       </div>
     );
   }
 
   const tabs: WorkspaceTabItem[] = [
-    { id: "browse", label: "All Tools", count: allTools?.length },
-    { id: "my-listings", label: "My Listings", count: myListings?.length },
-    { id: "my-requests", label: "My Requests", count: myRequests?.length },
+    { id: "browse", label: "Tools", count: allTools?.length },
+    { id: "my-listings", label: "My tools", count: myListings?.length },
+    { id: "my-requests", label: "My loans", count: myRequests?.length },
     {
       id: "incoming",
-      label: "Incoming Requests",
+      label: "Requests",
       count: pendingIncomingCount > 0 ? pendingIncomingCount : undefined,
     },
     ...(currentUser.role === "admin"
@@ -192,7 +190,7 @@ export function AuthenticatedWorkspace() {
       : activeTab;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0F1419]">
+    <div className="flex min-h-screen flex-col bg-white text-[#121317]">
       <WorkspaceHeader
         role={currentUser.role}
         isTrustedLender={currentUser.isTrustedLender}
@@ -202,14 +200,14 @@ export function AuthenticatedWorkspace() {
         onOpenCreate={() => setCreateOpen(true)}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <main className={`${container} flex-1 py-10 sm:py-14`}>
         {bannerError && (
-          <div className="mb-8 flex items-center justify-between gap-4 border-l-2 border-[#B91C1C] bg-white px-4 py-3 text-sm text-[#0F1419] ring-1 ring-[#D8DEE6]">
+          <div className="mb-8 flex items-center justify-between gap-4 rounded-lg bg-[#FEF3F2] px-4 py-2 text-sm text-[#B42318]">
             <span>{bannerError}</span>
             <button
               type="button"
               onClick={() => setBannerError(null)}
-              className="font-mono text-xs uppercase tracking-[0.06em] text-[#728090] hover:text-[#0F1419]"
+              className={buttonQuietSmall}
               aria-label="Dismiss error"
             >
               Dismiss

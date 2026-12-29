@@ -2,6 +2,15 @@
 
 import React, { useEffect, useState } from "react";
 import { getErrorMessage, getLocalTodayIsoDate } from "@/lib/format";
+import {
+  CloseIcon,
+  buttonPrimary,
+  buttonSecondary,
+  errorNotice,
+  fieldInput,
+  fieldLabel,
+} from "./ui";
+import { DateRange } from "./workspace-badges";
 
 export function BorrowRequestModal({
   toolName,
@@ -46,7 +55,7 @@ export function BorrowRequestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1419]/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121317]/40 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) {
           onClose();
@@ -57,58 +66,50 @@ export function BorrowRequestModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="borrow-modal-title"
-        className="w-full max-w-md rounded-[2px] border border-[#0F1419] border-t-4 border-t-[#0F1419] bg-white"
+        className="w-full max-w-md rounded-lg bg-white shadow-[0_12px_40px_rgba(18,19,23,0.16)]"
       >
-        <div className="flex items-start justify-between border-b border-[#D8DEE6] px-5 py-4">
-          <div>
+        <div className="flex items-start justify-between gap-4 px-6 pt-6">
+          <div className="min-w-0">
             <h2
               id="borrow-modal-title"
-              className="font-display text-lg font-semibold tracking-[-0.015em] text-[#0F1419]"
+              className="text-xl font-medium text-[#121317]"
             >
-              Request to borrow
+              Borrow
             </h2>
-            <p className="mt-0.5 font-mono text-xs text-[#4E5B69]">
-              {toolName}
-            </p>
+            <p className="mt-0.5 text-[15px] text-[#45474D]">{toolName}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[2px] px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.06em] text-[#728090] transition-colors hover:bg-[#EEF1F5] hover:text-[#0F1419]"
+            className="-mr-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-[#6B6E76] transition-colors hover:bg-[#F3F4F6] hover:text-[#121317]"
             aria-label="Close modal"
           >
-            Close
+            <CloseIcon />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
-          {error && (
-            <div className="border-l-2 border-[#B91C1C] bg-[#F7F8FA] px-3 py-2 text-xs text-[#B91C1C]">
-              {error}
-            </div>
-          )}
+        <form onSubmit={handleSubmit} className="space-y-5 px-6 pb-6 pt-5">
+          {error && <div className={errorNotice}>{error}</div>}
 
           {bookedRanges.length > 0 && (
-            <div className="border-l-2 border-[#B45309] bg-[#F7F8FA] px-3 py-2.5 text-xs text-[#0F1419]">
-              <div className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#B45309]">
-                Already booked dates
-              </div>
-              <ul className="space-y-0.5 font-mono text-xs text-[#4E5B69] tabular-nums">
+            <div className="text-sm">
+              <p className="text-[#121317]">Already booked</p>
+              <ul className="mt-1 space-y-0.5 text-[#45474D]">
                 {bookedRanges.map((range, idx) => (
                   <li key={`${range.startDate}-${range.endDate}-${idx}`}>
-                    {range.startDate} → {range.endDate}
+                    <DateRange
+                      startDate={range.startDate}
+                      endDate={range.endDate}
+                    />
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="borrow-start"
-                className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
-              >
+              <label htmlFor="borrow-start" className={fieldLabel}>
                 Start date
               </label>
               <input
@@ -122,15 +123,12 @@ export function BorrowRequestModal({
                   setStartDate(next);
                   if (endDate < next) setEndDate(next);
                 }}
-                className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 font-mono text-sm text-[#0F1419] focus:border-[#0F1419] focus:outline-none"
+                className={fieldInput}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="borrow-end"
-                className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#4E5B69]"
-              >
+              <label htmlFor="borrow-end" className={fieldLabel}>
                 End date
               </label>
               <input
@@ -140,25 +138,21 @@ export function BorrowRequestModal({
                 min={startDate || today}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-2 font-mono text-sm text-[#0F1419] focus:border-[#0F1419] focus:outline-none"
+                className={fieldInput}
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-[#D8DEE6] pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-[2px] border border-[#D8DEE6] bg-white px-3.5 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#4E5B69] transition-colors hover:border-[#0F1419] hover:text-[#0F1419]"
-            >
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className={buttonSecondary}>
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-[2px] bg-[#0F1419] px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#D94814] disabled:opacity-50"
+              className={buttonPrimary}
             >
-              {submitting ? "Sending..." : "Send request"}
+              {submitting ? "Sending..." : "Borrow"}
             </button>
           </div>
         </form>

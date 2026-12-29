@@ -10,8 +10,17 @@ import type {
 } from "@convex/lib/domain";
 import { formatCategory, formatCondition } from "@/lib/format";
 import {
+  buttonSecondary,
+  buttonSecondarySmall,
+  emptyState,
+  listFrame,
+  loadingState,
+  mutedText,
+  pageTitle,
+} from "./ui";
+import {
+  AvailabilityStatus,
   InlineConfirmDeleteButton,
-  ToolAvailabilityBadge,
 } from "./workspace-badges";
 
 export interface MyListingItem {
@@ -45,67 +54,49 @@ export function MyListingsTab({
 }) {
   return (
     <section>
-      <div className="mb-6 flex items-end justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#0F1419]">
-            My Listings
-          </h1>
-          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
+          <h1 className={pageTitle}>My tools</h1>
+          <p className={`mt-1 ${mutedText}`}>
             {listings === undefined
-              ? "Loading your shelf..."
-              : `${String(listings.length).padStart(2, "0")} tools shared`}
+              ? "Loading..."
+              : `${listings.length} ${listings.length === 1 ? "tool" : "tools"}`}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenCreate}
-          className="rounded-[2px] border border-[#0F1419] bg-white px-3.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#0F1419] transition-colors hover:bg-[#0F1419] hover:text-white"
-        >
+        <button type="button" onClick={onOpenCreate} className={buttonSecondary}>
           Add tool
         </button>
       </div>
 
       {listings === undefined ? (
-        <p className="border-t-2 border-[#0F1419] py-10 font-mono text-xs uppercase tracking-[0.06em] text-[#728090]">
-          Loading your listings...
-        </p>
+        <p className={loadingState}>Loading...</p>
       ) : listings.length === 0 ? (
-        <div className="border-t-2 border-[#0F1419] border-b border-[#D8DEE6] bg-white px-6 py-12 text-sm text-[#4E5B69]">
-          You haven&apos;t listed any tools yet.
-        </div>
+        <p className={emptyState}>You have not added any tools yet.</p>
       ) : (
-        <div className="divide-y divide-[#D8DEE6] border-x border-b border-[#D8DEE6] border-t-2 border-t-[#0F1419] bg-white">
-          {listings.map((tool, index) => (
-            <div
+        <ul className={listFrame}>
+          {listings.map((tool) => (
+            <li
               key={tool._id}
-              className="flex flex-wrap items-start justify-between gap-4 p-5"
+              className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 py-5"
             >
-              <div className="max-w-2xl">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-mono text-xs text-[#728090] tabular-nums">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <h2 className="font-display text-base font-semibold tracking-[-0.015em] text-[#0F1419]">
-                    {tool.name}
-                  </h2>
-                  <ToolAvailabilityBadge availability={tool.availability} />
-                </div>
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#728090]">
-                  <span>{formatCategory(tool.category)}</span>
-                  <span aria-hidden="true">/</span>
-                  <span>{formatCondition(tool.condition)}</span>
-                </div>
-
-                <p className="mt-2 text-sm leading-relaxed text-[#4E5B69]">
+              <div className="min-w-0 max-w-2xl">
+                <p className="text-base font-medium text-[#121317]">
+                  {tool.name}
+                </p>
+                <p className="mt-0.5 text-sm text-[#45474D]">
+                  {formatCategory(tool.category)} ·{" "}
+                  {formatCondition(tool.condition)} ·{" "}
+                  <AvailabilityStatus availability={tool.availability} />
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#45474D]">
                   {tool.shortDescription}
                 </p>
-
                 {tool.pendingRequestCount > 0 && (
-                  <p className="mt-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#B45309]">
-                    {tool.pendingRequestCount} pending request
-                    {tool.pendingRequestCount > 1 ? "s" : ""} awaiting review
+                  <p className="mt-2 text-sm text-[#121317]">
+                    {tool.pendingRequestCount}{" "}
+                    {tool.pendingRequestCount > 1 ? "requests" : "request"}{" "}
+                    waiting for your answer
                   </p>
                 )}
               </div>
@@ -122,25 +113,26 @@ export function MyListingsTab({
                       shortDescription: tool.shortDescription,
                     })
                   }
-                  className="rounded-[2px] border border-[#D8DEE6] bg-white px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#0F1419] transition-colors hover:border-[#0F1419]"
+                  className={buttonSecondarySmall}
                 >
                   Edit
                 </button>
                 <InlineConfirmDeleteButton
                   label="Remove"
-                  confirmLabel={
+                  confirmLabel="Remove"
+                  warning={
                     currentUserRole === "admin"
-                      ? "Confirm delete (cancels active loans)"
+                      ? "Active loans will be cancelled."
                       : tool.pendingRequestCount > 0
-                        ? "Confirm delete (cancels pending requests)"
-                        : "Confirm delete"
+                        ? "Pending requests will be cancelled."
+                        : undefined
                   }
                   onConfirm={() => onDeleteTool(tool._id)}
                 />
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );
