@@ -29,7 +29,7 @@ import {
 import { executeIdempotently } from "./lib/idempotency";
 
 async function hydrateLoans(ctx: QueryCtx, loans: Doc<"loans">[]) {
-  const today = getTodayIsoDate();
+  const overdueCutoff = getMinAllowedStartDate();
   const userIds = Array.from(
     new Set(loans.flatMap((l) => [l.ownerId, l.borrowerId]))
   );
@@ -54,7 +54,7 @@ async function hydrateLoans(ctx: QueryCtx, loans: Doc<"loans">[]) {
     .map((loan, index) => {
       const owner = userMap.get(String(loan.ownerId));
       const borrower = userMap.get(String(loan.borrowerId));
-      const overdue = isLoanOverdue(loan, today);
+      const overdue = isLoanOverdue(loan, overdueCutoff);
 
       return {
         _id: loan._id,
@@ -70,7 +70,7 @@ async function hydrateLoans(ctx: QueryCtx, loans: Doc<"loans">[]) {
         endDate: loan.endDate,
         status: loan.status,
         isOverdue: overdue,
-        daysOverdue: getOverdueDays(loan, today),
+        daysOverdue: getOverdueDays(loan, overdueCutoff),
         reminderCount: loan.reminderCount,
         lastReminderSentAt: loan.lastReminderSentAt ?? null,
         createdAt: loan.createdAt,
@@ -108,8 +108,9 @@ export const requestBorrow = mutation({
 
     const now = Date.now();
     const today = getTodayIsoDate(now);
+    const minAllowedDate = getMinAllowedStartDate(now);
     const dateCheck = validateDateRange(args.startDate, args.endDate, {
-      minStartDate: getMinAllowedStartDate(now),
+      minStartDate: minAllowedDate,
     });
     if (!dateCheck.valid) {
       throw new ConvexError({
@@ -147,10 +148,11 @@ export const requestBorrow = mutation({
       args.startDate,
       args.endDate,
       approvedLoans,
-      today
+      today,
+      minAllowedDate
     );
     if (conflicting) {
-      const overdueNote = isLoanOverdue(conflicting, today)
+      const overdueNote = isLoanOverdue(conflicting, minAllowedDate)
         ? " (currently overdue and unreturned)"
         : "";
       throw new ConvexError({
@@ -220,9 +222,11 @@ export const approveRequest = mutation({
       });
     }
 
-    const today = getTodayIsoDate();
+    const now = Date.now();
+    const today = getTodayIsoDate(now);
+    const minAllowedDate = getMinAllowedStartDate(now);
     assertCanDecideLoan(actor, loan);
-    assertLoanCanBeApproved(loan, today);
+    assertLoanCanBeApproved(loan, minAllowedDate);
 
     const approvedLoans = await ctx.db
       .query("loans")
@@ -238,10 +242,11 @@ export const approveRequest = mutation({
       loan.startDate,
       loan.endDate,
       otherApproved,
-      today
+      today,
+      minAllowedDate
     );
     if (conflicting) {
-      const overdueNote = isLoanOverdue(conflicting, today)
+      const overdueNote = isLoanOverdue(conflicting, minAllowedDate)
         ? " — overdue and unreturned"
         : "";
       throw new ConvexError({
@@ -251,7 +256,6 @@ export const approveRequest = mutation({
     }
 
     const borrower = await ctx.db.get(loan.borrowerId);
-    const now = Date.now();
 
     await ctx.db.patch(loan._id, {
       status: "approved",
@@ -503,14 +507,14 @@ export const getOverdueLoansInternal = internalQuery({
     todayIso: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const today = args.todayIso ?? getTodayIsoDate();
+    const overdueCutoff = args.todayIso ?? getMinAllowedStartDate();
     const approvedLoans = await ctx.db
       .query("loans")
       .withIndex("by_status", (q) => q.eq("status", "approved"))
       .collect();
 
     const overdueLoans = approvedLoans.filter((loan) =>
-      isLoanOverdue(loan, today)
+      isLoanOverdue(loan, overdueCutoff)
     );
 
     const userIds = Array.from(
@@ -529,7 +533,7 @@ export const getOverdueLoansInternal = internalQuery({
       toolCategory: loan.toolCategorySnapshot,
       startDate: loan.startDate,
       endDate: loan.endDate,
-      daysOverdue: getOverdueDays(loan, today),
+      daysOverdue: getOverdueDays(loan, overdueCutoff),
       borrowerDisplayName:
         userMap.get(String(loan.borrowerId))?.displayName ?? "Borrower",
       lenderDisplayName:

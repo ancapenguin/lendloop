@@ -110,7 +110,12 @@
         "rawContentType": "application/json",
         "body": "={{ JSON.stringify($json.notificationPayload) }}",
         "options": {
-          "timeout": 10000
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
         }
       },
       "id": "req-dispatch-7",

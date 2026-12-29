@@ -8,6 +8,7 @@ import {
 import { requireAuthenticatedUser } from "./lib/auth";
 import {
   getEffectiveOccupiedRange,
+  getMinAllowedStartDate,
   getTodayIsoDate,
   getToolAvailability,
   toPublicToolListing,
@@ -26,7 +27,9 @@ import { assertCanDeleteTool, assertCanEditTool } from "./lib/rbac";
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
-    const today = getTodayIsoDate();
+    const now = Date.now();
+    const today = getTodayIsoDate(now);
+    const overdueCutoff = getMinAllowedStartDate(now);
     const [tools, approvedLoans] = await Promise.all([
       ctx.db.query("tools").order("desc").collect(),
       ctx.db
@@ -53,7 +56,9 @@ export const listPublic = query({
     return tools
       .filter((tool) => {
         const toolLoans = approvedByTool.get(String(tool._id)) ?? [];
-        return getToolAvailability(toolLoans, today) === "available";
+        return (
+          getToolAvailability(toolLoans, today, overdueCutoff) === "available"
+        );
       })
       .map((tool) => toPublicToolListing(tool));
   },
@@ -65,7 +70,9 @@ export const listAuthenticated = query({
   },
   handler: async (ctx, args) => {
     const actor = await requireAuthenticatedUser(ctx);
-    const today = getTodayIsoDate();
+    const now = Date.now();
+    const today = getTodayIsoDate(now);
+    const overdueCutoff = getMinAllowedStartDate(now);
 
     const tools = args.category
       ? await ctx.db
@@ -105,7 +112,7 @@ export const listAuthenticated = query({
 
     return tools.map((tool) => {
       const toolLoans = loansByTool.get(String(tool._id)) ?? [];
-      const availability = getToolAvailability(toolLoans, today);
+      const availability = getToolAvailability(toolLoans, today, overdueCutoff);
       const owner = ownerMap.get(String(tool.ownerId));
 
       return {
@@ -116,7 +123,9 @@ export const listAuthenticated = query({
         shortDescription: tool.shortDescription,
         availability,
         bookedRanges: toolLoans
-          .map((loan) => getEffectiveOccupiedRange(loan, today))
+          .map((loan) =>
+            getEffectiveOccupiedRange(loan, today, overdueCutoff)
+          )
           .sort((a, b) => a.startDate.localeCompare(b.startDate)),
         ownerId: tool.ownerId,
         ownerDisplayName: owner?.displayName ?? "Community Member",
@@ -133,7 +142,9 @@ export const listMine = query({
   args: {},
   handler: async (ctx) => {
     const actor = await requireAuthenticatedUser(ctx);
-    const today = getTodayIsoDate();
+    const now = Date.now();
+    const today = getTodayIsoDate(now);
+    const overdueCutoff = getMinAllowedStartDate(now);
 
     const [myTools, incomingLoans] = await Promise.all([
       ctx.db
@@ -152,7 +163,7 @@ export const listMine = query({
       const pendingCount = toolLoans.filter(
         (l) => l.status === "pending"
       ).length;
-      const availability = getToolAvailability(toolLoans, today);
+      const availability = getToolAvailability(toolLoans, today, overdueCutoff);
 
       return {
         _id: tool._id,

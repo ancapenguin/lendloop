@@ -134,8 +134,9 @@ export function isLoanHoldingTool(
 
 /**
  * Computes current availability for a tool from its loans:
- * - "overdue": an approved loan has passed endDate without being returned
- * - "loaned": an approved loan is active today (startDate <= today <= endDate)
+ * - "overdue": an approved loan has passed endDate beyond `overdueCutoffIso`
+ *   without being returned
+ * - "loaned": an approved loan is active today (`startDate <= todayIso`)
  * - "available": no active or overdue approved loan currently holds the tool
  */
 export function getToolAvailability(
@@ -144,14 +145,15 @@ export function getToolAvailability(
     startDate: string;
     endDate: string;
   }>,
-  todayIso = getTodayIsoDate()
+  todayIso = getTodayIsoDate(),
+  overdueCutoffIso = todayIso
 ): ToolAvailability {
   let hasActiveLoan = false;
   for (const loan of loans) {
     if (loan.status !== "approved") {
       continue;
     }
-    if (loan.endDate < todayIso) {
+    if (loan.endDate < overdueCutoffIso) {
       return "overdue";
     }
     if (loan.startDate <= todayIso) {
@@ -167,9 +169,10 @@ export function getToolAvailability(
  */
 export function getEffectiveOccupiedRange(
   loan: { status: LoanStatus; startDate: string; endDate: string },
-  todayIso = getTodayIsoDate()
+  todayIso = getTodayIsoDate(),
+  overdueCutoffIso = todayIso
 ): { startDate: string; endDate: string } {
-  if (loan.status === "approved" && loan.endDate < todayIso) {
+  if (loan.status === "approved" && loan.endDate < overdueCutoffIso) {
     return { startDate: loan.startDate, endDate: todayIso };
   }
   return { startDate: loan.startDate, endDate: loan.endDate };
@@ -185,11 +188,16 @@ export function findConflictingApprovedLoan<
   requestedStart: string,
   requestedEnd: string,
   approvedLoans: ReadonlyArray<T>,
-  todayIso = getTodayIsoDate()
+  todayIso = getTodayIsoDate(),
+  overdueCutoffIso = todayIso
 ): T | undefined {
   return approvedLoans.find((loan) => {
     if (loan.status !== "approved") return false;
-    const occupied = getEffectiveOccupiedRange(loan, todayIso);
+    const occupied = getEffectiveOccupiedRange(
+      loan,
+      todayIso,
+      overdueCutoffIso
+    );
     return dateRangesOverlap(
       requestedStart,
       requestedEnd,
@@ -228,10 +236,10 @@ export function assertValidLoanTransition(
 
 export function assertLoanCanBeApproved(
   loan: { status: LoanStatus; endDate: string },
-  todayIso = getTodayIsoDate()
+  minActiveDateIso = getMinAllowedStartDate()
 ): void {
   assertValidLoanTransition(loan.status, "approved");
-  if (loan.endDate < todayIso) {
+  if (loan.endDate < minActiveDateIso) {
     throw new ConvexError({
       code: "LOAN_EXPIRED",
       message:
@@ -274,19 +282,19 @@ export function daysBetweenIsoDates(
 
 export function isLoanOverdue(
   loan: { status: LoanStatus; endDate: string },
-  todayIso = getTodayIsoDate()
+  overdueCutoffIso = getMinAllowedStartDate()
 ): boolean {
-  return loan.status === "approved" && loan.endDate < todayIso;
+  return loan.status === "approved" && loan.endDate < overdueCutoffIso;
 }
 
 export function getOverdueDays(
   loan: { status: LoanStatus; endDate: string },
-  todayIso = getTodayIsoDate()
+  overdueCutoffIso = getMinAllowedStartDate()
 ): number {
-  if (!isLoanOverdue(loan, todayIso)) {
+  if (!isLoanOverdue(loan, overdueCutoffIso)) {
     return 0;
   }
-  return daysBetweenIsoDates(loan.endDate, todayIso);
+  return daysBetweenIsoDates(loan.endDate, overdueCutoffIso);
 }
 
 export function buildOverdueReminderIdempotencyKey(

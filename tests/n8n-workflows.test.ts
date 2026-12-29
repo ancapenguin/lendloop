@@ -163,11 +163,18 @@ describe("n8n exported workflow JSON integrity, schema, and runtime behavior", (
     expect(buildCode).toContain("loanId: ev.loanId");
     expect(buildCode).toContain("status: ev.status");
 
-    // 5. External dispatch uses continueErrorOutput and wires both delivered & failed write-backs to Convex
+    // 5. External dispatch uses continueErrorOutput, fullResponse=true (Discord 204 compatibility),
+    //    and wires both delivered & failed write-backs to Convex
     const dispatchNode = parsed.nodes.find(
       (n) => n.name === "Dispatch External Notification"
     );
     expect(dispatchNode?.onError).toBe("continueErrorOutput");
+    const dispatchFullResponse = (
+      dispatchNode?.parameters?.options as
+        | { response?: { response?: { fullResponse?: boolean } } }
+        | undefined
+    )?.response?.response?.fullResponse;
+    expect(dispatchFullResponse).toBe(true);
 
     const dispatchOutputs =
       parsed.connections["Dispatch External Notification"]?.main ?? [];
@@ -252,12 +259,34 @@ describe("n8n exported workflow JSON integrity, schema, and runtime behavior", (
       "Prepare Failed Reminder Write-Back"
     );
 
+    const deliveredPrepNode = parsed.nodes.find(
+      (n) => n.name === "Prepare Delivered Reminder Write-Back"
+    );
     const failedPrepNode = parsed.nodes.find(
       (n) => n.name === "Prepare Failed Reminder Write-Back"
     );
-    expect(String(failedPrepNode?.parameters?.jsCode ?? "")).toContain(
-      "writebackStatus: 'failed'"
-    );
+    const deliveredPrepCode = String(deliveredPrepNode?.parameters?.jsCode ?? "");
+    const failedPrepCode = String(failedPrepNode?.parameters?.jsCode ?? "");
+    expect(failedPrepCode).toContain("writebackStatus: 'failed'");
+
+    // Strict pairedItem correlation: never fall back to $itemIndex on partial-failure branches
+    for (const [label, code] of [
+      ["Prepare Delivered Reminder Write-Back", deliveredPrepCode],
+      ["Prepare Failed Reminder Write-Back", failedPrepCode],
+    ] as const) {
+      expect(code, `${label} must correlate via pairedItem`).toContain(
+        "$input.item.pairedItem"
+      );
+      expect(code, `${label} must not fall back to $itemIndex`).not.toContain(
+        "$itemIndex"
+      );
+      expect(
+        code,
+        `${label} must throw explicit error when pairedItem cannot be resolved`
+      ).toContain(
+        "Unable to resolve paired overdue loan context for write-back"
+      );
+    }
 
     // 5. GET signing includes pathname + search
     const signGetNode = parsed.nodes.find(

@@ -9,6 +9,7 @@ import {
   getEffectiveOccupiedRange,
   getMinAllowedStartDate,
   getOverdueDays,
+  getTodayIsoDate,
   getToolAvailability,
   isLoanHoldingTool,
   isLoanOverdue,
@@ -202,22 +203,80 @@ describe("Loan state machine, date overlap, availability, and overdue detection"
     ).toBe(false);
   });
 
-  it("allows UTC-12 local 'today' via getMinAllowedStartDate while rejecting true past dates", () => {
+  it("allows UTC-12 local 'today' same-day creation and immediate approval without false overdue, while rejecting/flagging 2+ day past loans", () => {
     // 2026-12-29T03:00:00Z is still 2026-12-28 19:00 PST (UTC-8) / 15:00 UTC-12
     const utcNowMs = Date.parse("2026-12-29T03:00:00.000Z");
-    const minStartDate = getMinAllowedStartDate(utcNowMs);
-    expect(minStartDate).toBe("2026-12-28");
+    const todayUtc = getTodayIsoDate(utcNowMs);
+    const minAllowedDate = getMinAllowedStartDate(utcNowMs);
+    expect(todayUtc).toBe("2026-12-29");
+    expect(minAllowedDate).toBe("2026-12-28");
 
-    // Local US evening user booking their "today" (2026-12-28) succeeds
+    // 1. Local US evening user creating a same-day request (2026-12-28..2026-12-28) succeeds
     expect(
-      validateDateRange("2026-12-28", "2026-12-30", { minStartDate })
+      validateDateRange("2026-12-28", "2026-12-28", {
+        minStartDate: minAllowedDate,
+      })
     ).toEqual({ valid: true });
 
-    // Genuine past date (2+ days behind UTC) is still rejected
+    // 2. Lender immediately approving that same-day request succeeds (not blocked by UTC midnight)
+    expect(() =>
+      assertLoanCanBeApproved(
+        { status: "pending", endDate: "2026-12-28" },
+        minAllowedDate
+      )
+    ).not.toThrow();
+
+    // 3. Once approved, the same-day loan is "loaned" and NOT falsely marked overdue
+    const approvedSameDay = {
+      status: "approved" as const,
+      startDate: "2026-12-28",
+      endDate: "2026-12-28",
+    };
+    expect(isLoanOverdue(approvedSameDay, minAllowedDate)).toBe(false);
+    expect(getOverdueDays(approvedSameDay, minAllowedDate)).toBe(0);
+    expect(
+      getToolAvailability([approvedSameDay], todayUtc, minAllowedDate)
+    ).toBe("loaned");
+
+    // 4. Genuine past dates (2+ days behind UTC, e.g. 2026-12-27) are rejected on creation,
+    //    blocked from approval with LOAN_EXPIRED, and flagged overdue if already approved
     const pastResult = validateDateRange("2026-12-27", "2026-12-30", {
-      minStartDate,
+      minStartDate: minAllowedDate,
     });
     expect(pastResult.valid).toBe(false);
+
+    let expiredErr: unknown;
+    try {
+      assertLoanCanBeApproved(
+        { status: "pending", endDate: "2026-12-27" },
+        minAllowedDate
+      );
+    } catch (err) {
+      expiredErr = err;
+    }
+    expect(expiredErr).toBeInstanceOf(ConvexError);
+    expect(
+      (expiredErr as ConvexError<{ code: string; message: string }>).data
+    ).toMatchObject({
+      code: "LOAN_EXPIRED",
+    });
+
+    const trulyOverdueLoan = {
+      status: "approved" as const,
+      startDate: "2026-12-26",
+      endDate: "2026-12-27",
+    };
+    expect(isLoanOverdue(trulyOverdueLoan, minAllowedDate)).toBe(true);
+    expect(getOverdueDays(trulyOverdueLoan, minAllowedDate)).toBe(1);
+    expect(
+      getToolAvailability([trulyOverdueLoan], todayUtc, minAllowedDate)
+    ).toBe("overdue");
+    expect(
+      getEffectiveOccupiedRange(trulyOverdueLoan, todayUtc, minAllowedDate)
+    ).toEqual({
+      startDate: "2026-12-26",
+      endDate: todayUtc,
+    });
   });
 
   it("blocks approving expired pending requests with LOAN_EXPIRED while allowing active/future requests", () => {

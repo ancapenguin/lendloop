@@ -117,7 +117,7 @@ export function PublicLanding() {
               {!isClerkConfigured && isConvexConfigured
                 ? "Clerk authentication not configured (read-only mode)"
                 : isClerkConfigured && !isConvexConfigured
-                  ? "Convex deployment not configured"
+                  ? "Convex backend URL not configured"
                   : "Local configuration required"}
             </p>
             <p className="mt-1 text-amber-900/90">
