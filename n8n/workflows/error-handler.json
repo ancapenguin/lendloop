@@ -1,0 +1,128 @@
+{
+  "id": "lendloop-error-handler",
+  "name": "LendLoop Error Handler",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "err-trigger-1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst execution = raw.execution || {};\nconst workflow = raw.workflow || {};\nconst err = execution.error || {};\n\nconst alertPayload = {\n  source: 'lendloop-n8n',\n  severity: 'error',\n  workflowId: workflow.id || 'unknown',\n  workflowName: workflow.name || 'unknown',\n  executionId: execution.id || 'unknown',\n  failedNode: execution.lastNodeExecuted || 'unknown',\n  errorMessage: String(err.message || 'Unhandled workflow error').slice(0, 500),\n  occurredAt: new Date().toISOString(),\n  hasAlertWebhook: Boolean($env.LENDLOOP_ALERT_WEBHOOK_URL && $env.LENDLOOP_ALERT_WEBHOOK_URL.trim().length > 0),\n};\n\nconsole.error('[LendLoop n8n ERROR]', JSON.stringify(alertPayload));\nreturn [{ json: alertPayload }];"
+      },
+      "id": "err-format-2",
+      "name": "Format Sanitized Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasAlertWebhook }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "err-if-3",
+      "name": "Alert Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ text: `[LendLoop n8n ERROR] ${$json.workflowName} (${$json.failedNode}): ${$json.errorMessage}`, content: `[LendLoop n8n ERROR] ${$json.workflowName} (${$json.failedNode}): ${$json.errorMessage}`, source: $json.source, severity: $json.severity, workflowName: $json.workflowName, executionId: $json.executionId, failedNode: $json.failedNode, errorMessage: $json.errorMessage, occurredAt: $json.occurredAt }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "err-dispatch-4",
+      "name": "Send Alert Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 220],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json;\nconsole.warn('[LendLoop n8n] Alert webhook not configured; error recorded to structured container logs:', JSON.stringify(payload));\nreturn [{ json: { logged: true, ...payload } }];"
+      },
+      "id": "err-log-5",
+      "name": "Record Visible Console Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 380]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Sanitized Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Sanitized Error": {
+      "main": [
+        [
+          {
+            "node": "Alert Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Alert Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Visible Console Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "tags": [
+    {
+      "name": "lendloop"
+    },
+    {
+      "name": "error-handling"
+    }
+  ]
+}

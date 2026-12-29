@@ -1,0 +1,360 @@
+{
+  "id": "lendloop-overdue-reminders",
+  "name": "LendLoop Overdue Reminders",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "overdue-schedule-1",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = ($env.LENDLOOP_HMAC_SECRET || '').trim();\nif (!secret) {\n  throw new Error('LENDLOOP_HMAC_SECRET is not configured in n8n environment');\n}\nconst baseUrl = ($env.CONVEX_SITE_URL || '').trim().replace(/\\/+$/, '');\nif (!baseUrl) {\n  throw new Error('CONVEX_SITE_URL is not configured in n8n environment');\n}\n\nconst requestUrl = `${baseUrl}/api/n8n/overdue-loans`;\nconst parsedUrl = new URL(requestUrl);\nconst signedPath = parsedUrl.pathname + parsedUrl.search;\nconst timestamp = String(Date.now());\nconst canonical = `${timestamp}.GET.${signedPath}.`;\nconst signature = crypto.createHmac('sha256', secret).update(canonical).digest('hex');\n\nreturn [{\n  json: {\n    requestUrl,\n    signedPath,\n    timestamp,\n    signature,\n    todayIso: new Date().toISOString().slice(0, 10),\n  }\n}];"
+      },
+      "id": "overdue-sign-get-2",
+      "name": "Sign Overdue Query Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.requestUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "overdue-fetch-3",
+      "name": "Fetch Overdue Loans from Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json || {};\nconst loans = Array.isArray(response.loans) ? response.loans : [];\nconst todayUtc = new Date().toISOString().slice(0, 10);\nconst hasNotificationSink = Boolean(\n  $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL &&\n  $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL.trim().length > 0\n);\n\nconst pendingLoans = loans.filter((loan) => {\n  if (loan.lastReminderSentAt) {\n    const lastSentUtc = new Date(Number(loan.lastReminderSentAt)).toISOString().slice(0, 10);\n    if (lastSentUtc === todayUtc) {\n      console.info('[LendLoop Overdue Reminders] Skipping already-reminded loan for', todayUtc, loan.loanId);\n      return false;\n    }\n  }\n  return true;\n});\n\nif (pendingLoans.length === 0) {\n  console.info('[LendLoop Overdue Reminders] No unreminded overdue loans found for', todayUtc);\n  return [];\n}\n\nreturn pendingLoans.map((loan) => {\n  // Deterministic per-day key ensures retries never duplicate reminders\n  const idempotencyKey = `overdue:${loan.loanId}:${todayUtc}`;\n  const reminderMessage = `Reminder: \"${loan.toolName}\" was due on ${loan.endDate} (${loan.daysOverdue} day(s) overdue).`;\n  return {\n    json: {\n      loanId: String(loan.loanId),\n      toolName: String(loan.toolName),\n      toolCategory: String(loan.toolCategory),\n      endDate: String(loan.endDate),\n      daysOverdue: Number(loan.daysOverdue || 1),\n      borrowerDisplayName: String(loan.borrowerDisplayName || 'Borrower'),\n      lenderDisplayName: String(loan.lenderDisplayName || 'Lender'),\n      idempotencyKey,\n      reminderMessage,\n      hasNotificationSink,\n    }\n  };\n});"
+      },
+      "id": "overdue-split-4",
+      "name": "Split Overdue Loans & Build Idempotency Keys",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json;\nconsole.info(\n  item.hasNotificationSink\n    ? '[LendLoop Overdue Reminder Dispatching]'\n    : '[LendLoop Mock Overdue Reminder Logged]',\n  JSON.stringify({\n    loanId: item.loanId,\n    toolName: item.toolName,\n    daysOverdue: item.daysOverdue,\n    idempotencyKey: item.idempotencyKey,\n    message: item.reminderMessage,\n  })\n);\nreturn { json: item };"
+      },
+      "id": "overdue-log-5",
+      "name": "Log Reminder Dispatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasNotificationSink }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "overdue-sink-if-6",
+      "name": "External Notification Sink Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1380, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ text: $json.reminderMessage, content: $json.reminderMessage, message: $json.reminderMessage, channel: 'lendloop-overdue-reminders', loanId: $json.loanId, toolName: $json.toolName, endDate: $json.endDate, daysOverdue: $json.daysOverdue, idempotencyKey: $json.idempotencyKey }) }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "overdue-send-7",
+      "name": "Send Overdue Reminder Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1620, 180],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const sourceItems = $('External Notification Sink Configured?').all(0);\nconst paired = $input.item.pairedItem;\nconst sourceIndex = Array.isArray(paired)\n  ? paired[0]?.item\n  : (typeof paired === 'number' ? paired : paired?.item);\nconst ctx = (sourceItems[sourceIndex] ?? sourceItems[$itemIndex])?.json;\nif (!ctx) {\n  throw new Error('Unable to correlate delivered overdue reminder context');\n}\nreturn {\n  json: {\n    loanId: ctx.loanId,\n    idempotencyKey: ctx.idempotencyKey,\n    writebackStatus: 'delivered',\n    writebackSummary: `Overdue reminder sent via webhook (${ctx.daysOverdue}d overdue)`,\n  }\n};"
+      },
+      "id": "overdue-prep-delivered-7a",
+      "name": "Prepare Delivered Reminder Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 120]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const sourceItems = $('External Notification Sink Configured?').all(0);\nconst paired = $input.item.pairedItem;\nconst sourceIndex = Array.isArray(paired)\n  ? paired[0]?.item\n  : (typeof paired === 'number' ? paired : paired?.item);\nconst ctx = (sourceItems[sourceIndex] ?? sourceItems[$itemIndex])?.json;\nif (!ctx) {\n  throw new Error('Unable to correlate failed overdue reminder context');\n}\nconst errItem = $input.item.json || {};\nconst errDetail = String(errItem.error?.message || errItem.message || 'External reminder webhook failed').slice(0, 110);\nreturn {\n  json: {\n    loanId: ctx.loanId,\n    idempotencyKey: ctx.idempotencyKey,\n    writebackStatus: 'failed',\n    writebackSummary: `Overdue reminder webhook failed: ${errDetail}`.slice(0, 160),\n  }\n};"
+      },
+      "id": "overdue-prep-failed-7b",
+      "name": "Prepare Failed Reminder Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 260]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json;\nreturn {\n  json: {\n    loanId: item.loanId,\n    idempotencyKey: item.idempotencyKey,\n    writebackStatus: 'delivered',\n    writebackSummary: `Mock overdue reminder logged (no external sink configured; ${item.daysOverdue}d overdue)`,\n  }\n};"
+      },
+      "id": "overdue-prep-mock-7c",
+      "name": "Prepare Mock Reminder Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 420]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.item.json;\nconst secret = ($env.LENDLOOP_HMAC_SECRET || '').trim();\nif (!secret) {\n  throw new Error('LENDLOOP_HMAC_SECRET is not configured in n8n environment');\n}\nconst baseUrl = ($env.CONVEX_SITE_URL || '').trim().replace(/\\/+$/, '');\nif (!baseUrl) {\n  throw new Error('CONVEX_SITE_URL is not configured in n8n environment');\n}\n\nconst requestUrl = `${baseUrl}/api/n8n/reminder-status`;\nconst parsedUrl = new URL(requestUrl);\nconst signedPath = parsedUrl.pathname + parsedUrl.search;\n\nconst rawBody = JSON.stringify({\n  loanId: item.loanId,\n  idempotencyKey: item.idempotencyKey,\n  status: item.writebackStatus,\n  summary: item.writebackSummary,\n});\n\nconst timestamp = String(Date.now());\nconst canonical = `${timestamp}.POST.${signedPath}.${rawBody}`;\nconst signature = crypto.createHmac('sha256', secret).update(canonical).digest('hex');\n\nreturn {\n  json: {\n    requestUrl,\n    rawBody,\n    timestamp,\n    signature,\n    idempotencyKey: item.idempotencyKey,\n    status: item.writebackStatus,\n  }\n};"
+      },
+      "id": "overdue-sign-post-8",
+      "name": "Sign Reminder Status Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2120, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.requestUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "overdue-writeback-9",
+      "name": "Write Reminder Status to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2360, 260],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sign Overdue Query Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Overdue Query Request": {
+      "main": [
+        [
+          {
+            "node": "Fetch Overdue Loans from Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Overdue Loans from Convex": {
+      "main": [
+        [
+          {
+            "node": "Split Overdue Loans & Build Idempotency Keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Overdue Loans & Build Idempotency Keys": {
+      "main": [
+        [
+          {
+            "node": "Log Reminder Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Reminder Dispatch": {
+      "main": [
+        [
+          {
+            "node": "External Notification Sink Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External Notification Sink Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Overdue Reminder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Mock Reminder Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Overdue Reminder Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Delivered Reminder Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failed Reminder Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Delivered Reminder Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Sign Reminder Status Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Failed Reminder Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Sign Reminder Status Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Mock Reminder Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Sign Reminder Status Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Reminder Status Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Write Reminder Status to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloop-error-handler",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "tags": [
+    {
+      "name": "lendloop"
+    },
+    {
+      "name": "overdue-reminders"
+    }
+  ]
+}

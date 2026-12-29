@@ -1,0 +1,36 @@
+services:
+  n8n:
+    image: n8nio/n8n:1.88.0
+    container_name: lendloop-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      # Required for Code-node HMAC-SHA256 verification/signing; see README.md security trade-offs
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # LendLoop <-> Convex HMAC integration (set in local .env; never commit secrets)
+      - CONVEX_SITE_URL=${CONVEX_SITE_URL:?Set CONVEX_SITE_URL in .env}
+      - LENDLOOP_HMAC_SECRET=${LENDLOOP_HMAC_SECRET:?Set LENDLOOP_HMAC_SECRET in .env}
+      - LENDLOOP_NOTIFICATION_WEBHOOK_URL
+      - LENDLOOP_ALERT_WEBHOOK_URL
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:5678/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  n8n_data:

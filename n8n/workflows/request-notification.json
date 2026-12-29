@@ -1,0 +1,332 @@
+{
+  "id": "lendloop-request-notification",
+  "name": "LendLoop Request Notification",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/request-event",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "req-webhook-1",
+      "name": "Loan Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "a7f3c91d-4e2b-4c8a-9b1f-3d6e8f2a1c4b",
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst secret = ($env.LENDLOOP_HMAC_SECRET || '').trim();\nconst sigHeader = String(headers['x-lendloop-signature'] || headers['X-LendLoop-Signature'] || '').trim().toLowerCase().replace(/^sha256=/, '');\nconst tsHeader = String(headers['x-lendloop-timestamp'] || headers['X-LendLoop-Timestamp'] || '').trim();\n\n// Webhook v2 with options.rawBody=true delivers the raw payload in binary.data\nlet rawBody = '';\nif (item.binary && item.binary.data) {\n  if (typeof this.helpers?.getBinaryDataBuffer === 'function') {\n    const buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\n    rawBody = buffer.toString('utf8');\n  } else if (typeof item.binary.data.data === 'string') {\n    rawBody = Buffer.from(item.binary.data.data, 'base64').toString('utf8');\n  }\n}\n\nlet verified = false;\nlet reason = 'ok';\nconst nowMs = Date.now();\nconst tsNum = Number(tsHeader);\nconst maxSkewMs = 5 * 60 * 1000;\n\nif (!secret) {\n  reason = 'missing_secret';\n} else if (!sigHeader || !tsHeader || !/^\\d+$/.test(tsHeader) || !Number.isInteger(tsNum) || !Number.isSafeInteger(tsNum) || tsNum <= 0) {\n  reason = 'missing_or_invalid_headers';\n} else if (Math.abs(nowMs - tsNum) > maxSkewMs) {\n  reason = 'timestamp_out_of_window';\n} else if (!/^[0-9a-f]{64}$/.test(sigHeader)) {\n  reason = 'invalid_signature';\n} else if (!rawBody) {\n  reason = 'empty_raw_body';\n} else {\n  const query = item.json.query && typeof item.json.query === 'object'\n    ? new URLSearchParams(item.json.query).toString()\n    : '';\n  let webhookPath = '';\n  if (typeof item.json.webhookUrl === 'string' && item.json.webhookUrl.trim()) {\n    try {\n      const parsed = new URL(item.json.webhookUrl);\n      webhookPath = parsed.pathname + (parsed.search || (query ? `?${query}` : ''));\n    } catch {\n      webhookPath = '';\n    }\n  }\n  if (!webhookPath) {\n    const forwardedUri = String(headers['x-forwarded-uri'] || headers['X-Forwarded-Uri'] || '').trim();\n    if (forwardedUri) {\n      try {\n        const parsed = new URL(forwardedUri, 'http://localhost');\n        webhookPath = parsed.pathname + (parsed.search || (query ? `?${query}` : ''));\n      } catch {\n        webhookPath = '';\n      }\n    }\n  }\n  if (!webhookPath) {\n    webhookPath = '/webhook/lendloop/request-event' + (query ? `?${query}` : '');\n  }\n  const canonical = `${tsNum}.POST.${webhookPath}.${rawBody}`;\n  const expected = crypto.createHmac('sha256', secret).update(canonical).digest('hex');\n  if (expected.length === sigHeader.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sigHeader))) {\n    verified = true;\n  } else {\n    reason = 'invalid_signature';\n  }\n}\n\nlet body = {};\nif (verified) {\n  try {\n    body = JSON.parse(rawBody);\n  } catch {\n    verified = false;\n    reason = 'invalid_json';\n  }\n}\n\nreturn [{\n  json: {\n    verified,\n    reason,\n    // Strict data minimization: keep ONLY required loan status fields\n    eventId: String(body.eventId || ''),\n    loanId: String(body.loanId || ''),\n    status: String(body.status || ''),\n    recipientRole: String(body.recipientRole || 'borrower'),\n    toolName: String(body.toolName || ''),\n    toolCategory: String(body.toolCategory || ''),\n    startDate: String(body.startDate || ''),\n    endDate: String(body.endDate || ''),\n    borrowerDisplayName: String(body.borrowerDisplayName || 'Borrower'),\n    lenderDisplayName: String(body.lenderDisplayName || 'Lender'),\n    occurredAt: Number(body.occurredAt || nowMs),\n  }\n}];"
+      },
+      "id": "req-verify-2",
+      "name": "Verify HMAC Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.verified }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "req-if-3",
+      "name": "IF Signature Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: true, eventId: $json.eventId, loanId: $json.loanId }) }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "req-ack-202",
+      "name": "Respond 202 Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [920, 120]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Unauthorized' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "req-unauth-4",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [920, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\n\nconst statusMessages = {\n  pending: `${ev.borrowerDisplayName} requested \"${ev.toolName}\" (${ev.startDate} to ${ev.endDate})`,\n  approved: `${ev.lenderDisplayName} approved \"${ev.toolName}\" (${ev.startDate} to ${ev.endDate})`,\n  declined: `${ev.lenderDisplayName} declined request for \"${ev.toolName}\"`,\n  returned: `\"${ev.toolName}\" was marked returned`,\n  cancelled: `Borrow request for \"${ev.toolName}\" (${ev.startDate} to ${ev.endDate}) was cancelled`,\n};\n\nconst message = statusMessages[ev.status] || `Loan update (${ev.status}) for \"${ev.toolName}\"`;\nconst idempotencyKey = `notif:${ev.eventId || `${ev.loanId}:${ev.status}:${ev.occurredAt}`}`;\nconst hasNotificationSink = Boolean(\n  $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL &&\n  $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL.trim().length > 0\n);\n\nconst notificationPayload = {\n  text: message,\n  content: message,\n  message,\n  eventId: ev.eventId,\n  loanId: ev.loanId,\n  status: ev.status,\n  recipientRole: ev.recipientRole,\n  toolName: ev.toolName,\n  toolCategory: ev.toolCategory,\n  dateRange: `${ev.startDate}..${ev.endDate}`,\n  channel: 'lendloop-notifications',\n};\n\nconst summary = hasNotificationSink\n  ? `Notification dispatched via webhook (${ev.status})`\n  : 'Mock notification logged (no external sink configured)';\n\nconsole.info(\n  hasNotificationSink\n    ? '[LendLoop Notification Dispatching]'\n    : '[LendLoop Mock Notification Logged]',\n  JSON.stringify(notificationPayload)\n);\n\nreturn [{\n  json: {\n    eventId: ev.eventId,\n    loanId: ev.loanId,\n    status: ev.status,\n    idempotencyKey,\n    notificationPayload,\n    hasNotificationSink,\n    summary,\n  }\n}];"
+      },
+      "id": "req-build-5",
+      "name": "Build Minimal Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasNotificationSink }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "req-sink-check-6",
+      "name": "External Sink Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_NOTIFICATION_WEBHOOK_URL }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json.notificationPayload) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "req-dispatch-7",
+      "name": "Dispatch External Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1360, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Minimal Notification').first().json;\nreturn [{\n  json: {\n    loanId: ctx.loanId,\n    idempotencyKey: ctx.idempotencyKey,\n    writebackStatus: 'delivered',\n    writebackSummary: ctx.summary,\n  }\n}];"
+      },
+      "id": "req-prep-delivered-7a",
+      "name": "Prepare Delivered Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1600, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Minimal Notification').first().json;\nconst errItem = $input.first().json || {};\nconst errDetail = String(errItem.error?.message || errItem.message || 'External notification webhook failed').slice(0, 110);\nreturn [{\n  json: {\n    loanId: ctx.loanId,\n    idempotencyKey: ctx.idempotencyKey,\n    writebackStatus: 'failed',\n    writebackSummary: `Notification webhook failed: ${errDetail}`.slice(0, 160),\n  }\n}];"
+      },
+      "id": "req-prep-failed-7b",
+      "name": "Prepare Failed Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1600, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst secret = ($env.LENDLOOP_HMAC_SECRET || '').trim();\nif (!secret) {\n  throw new Error('LENDLOOP_HMAC_SECRET is not configured in n8n environment');\n}\nconst baseUrl = ($env.CONVEX_SITE_URL || '').trim().replace(/\\/+$/, '');\nif (!baseUrl) {\n  throw new Error('CONVEX_SITE_URL is not configured in n8n environment');\n}\n\nconst requestUrl = `${baseUrl}/api/n8n/notification-status`;\nconst parsedUrl = new URL(requestUrl);\nconst signedPath = parsedUrl.pathname + parsedUrl.search;\n\nconst rawBody = JSON.stringify({\n  loanId: input.loanId,\n  idempotencyKey: input.idempotencyKey,\n  status: input.writebackStatus,\n  summary: input.writebackSummary,\n});\n\nconst timestamp = String(Date.now());\nconst canonical = `${timestamp}.POST.${signedPath}.${rawBody}`;\nconst signature = crypto.createHmac('sha256', secret).update(canonical).digest('hex');\n\nreturn [{\n  json: {\n    requestUrl,\n    rawBody,\n    writebackTimestamp: timestamp,\n    writebackSignature: signature,\n    idempotencyKey: input.idempotencyKey,\n    status: input.writebackStatus,\n  }\n}];"
+      },
+      "id": "req-sign-writeback-8",
+      "name": "Sign Notification Write-Back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1840, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.requestUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.writebackSignature }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.writebackTimestamp }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "req-writeback-9",
+      "name": "Write Notification Status to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2080, 260],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Loan Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC Signature": {
+      "main": [
+        [
+          {
+            "node": "IF Signature Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Signature Valid": {
+      "main": [
+        [
+          {
+            "node": "Respond 202 Accepted",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Minimal Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Minimal Notification": {
+      "main": [
+        [
+          {
+            "node": "External Sink Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External Sink Configured?": {
+      "main": [
+        [
+          {
+            "node": "Dispatch External Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Delivered Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch External Notification": {
+      "main": [
+        [
+          {
+            "node": "Prepare Delivered Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failed Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Delivered Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Sign Notification Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Failed Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Sign Notification Write-Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Notification Write-Back": {
+      "main": [
+        [
+          {
+            "node": "Write Notification Status to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloop-error-handler",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "tags": [
+    {
+      "name": "lendloop"
+    },
+    {
+      "name": "notifications"
+    }
+  ]
+}
